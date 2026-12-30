@@ -1,0 +1,1025 @@
+// Esquema Prisma do KwanzaMarket POS.
+// Regras gerais:
+//  - Dinheiro SEMPRE em Decimal(14,2) (NUMERIC no PostgreSQL); quantidades em Decimal(14,3).
+//  - Multi-tenant: quase todas as tabelas têm companyId; o tenant vem da identidade autenticada, nunca do cliente.
+//  - Datas em UTC (timestamptz); a formatação DD/MM/AAAA é responsabilidade do front-end.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- Enums
+
+enum Papel {
+  administrador
+  gerente
+  operador
+  stock
+}
+
+enum MetodoPagamento {
+  DINHEIRO
+  TRANSFERENCIA
+  MULTICAIXA
+  MULTICAIXA_QR
+  MULTICAIXA_REFERENCIA
+}
+
+enum TipoDocumento {
+  FATURA
+  FATURA_RECIBO
+  RECIBO
+  NOTA_CREDITO
+}
+
+enum EstadoDocumento {
+  PAGA
+  PENDENTE
+  ANULADA
+}
+
+enum EstadoPagamento {
+  REGISTADO // declarado pelo operador (TPA/transferência): o sistema não o consegue verificar
+  PENDENTE // cobrança criada, ainda não confirmada (ex.: referência Multicaixa)
+  CONFIRMADO
+  FALHADO
+  EXPIRADO
+}
+
+enum TipoMovStock {
+  ENTRADA
+  SAIDA
+  AJUSTE
+  PERDA
+  VENDA
+  COMPRA
+  TRANSFERENCIA
+  DEVOLUCAO
+  INVENTARIO
+}
+
+enum LocalStock {
+  LOJA
+  RESERVA
+}
+
+enum TipoMovCaixa {
+  ABERTURA
+  VENDA
+  RECEBIMENTO
+  DESPESA
+  ENTRADA
+  SAIDA
+  DEVOLUCAO
+}
+
+enum EstadoCompra {
+  RASCUNHO
+  PENDENTE
+  RECEBIDA
+}
+
+enum EstadoSessaoCaixa {
+  ABERTA
+  FECHADA
+}
+
+enum EstadoSync {
+  APLICADA
+  DUPLICADA
+  REJEITADA
+  CONFLITO
+}
+
+enum PrioridadeNotificacao {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum CanalNotificacao {
+  INTERNAL
+  EMAIL
+  SMS
+}
+
+enum EstadoEntrega {
+  PENDING
+  PROCESSING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum EstadoOutbox {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+// ---------------------------------------------------------------- Tenant, lojas e utilizadores
+
+model Company {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  legalName   String   @default("")
+  nif         String   @default("")
+  address     String   @default("")
+  municipality String  @default("")
+  province    String   @default("")
+  phone       String   @default("")
+  email       String   @default("")
+  currency    String   @default("AOA")
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  stores     Store[]
+  users      User[]
+  products   Product[]
+  categories Category[]
+  taxRates   TaxRate[]
+  customers  Customer[]
+  suppliers  Supplier[]
+}
+
+model Store {
+  id               String   @id @default(uuid()) @db.Uuid
+  companyId        String   @db.Uuid
+  name             String
+  code             String
+  // Hash Argon2id do PIN do gerente (autoriza descontos). Nunca é devolvido pela API.
+  managerPinHash   String?
+  allowNegativeStock Boolean @default(false)
+  // Prefixo dos números de documento (ex.: "KM FT 2026/000001"). Os documentos NÃO têm certificação fiscal AGT.
+  documentPrefix   String   @default("KM")
+  // Restantes preferências (rodapé, formato de impressão, tema, Multicaixa…).
+  settings         Json     @default("{}")
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id])
+  users   User[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  companyId      String    @db.Uuid
+  storeId        String    @db.Uuid
+  name           String
+  email          String    @unique
+  phone          String?   // formato +244XXXXXXXXX
+  passwordHash   String
+  role           Papel
+  active         Boolean   @default(true)
+  failedLogins   Int       @default(0)
+  lockedUntil    DateTime? @db.Timestamptz(6)
+  lastLoginAt    DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  company       Company        @relation(fields: [companyId], references: [id])
+  store         Store          @relation(fields: [storeId], references: [id])
+  refreshTokens RefreshToken[]
+
+  @@index([companyId])
+  @@index([storeId])
+}
+
+model RolePermission {
+  id         String @id @default(uuid()) @db.Uuid
+  companyId  String @db.Uuid
+  role       Papel
+  permission String
+
+  @@unique([companyId, role, permission])
+  @@index([companyId, role])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  // Todos os tokens rodados a partir do mesmo login partilham a "família".
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime  @db.Timestamptz(6)
+  revokedAt    DateTime? @db.Timestamptz(6)
+  replacedById String?   @db.Uuid
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+// ---------------------------------------------------------------- Catálogo
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  color     String   @default("#2f6b4f")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  products Product[]
+
+  @@unique([companyId, name])
+}
+
+model TaxRate {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       String   @db.Uuid
+  name            String
+  percentage      Decimal  @db.Decimal(5, 2)
+  exemptionReason String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  products Product[]
+
+  @@unique([companyId, name])
+}
+
+model Supplier {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  nif       String   @default("")
+  phone     String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  contact   String   @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  company   Company    @relation(fields: [companyId], references: [id])
+  products  Product[]
+  purchases Purchase[]
+
+  @@index([companyId])
+}
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  nif       String   @default("")
+  phone     String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  notes     String   @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id])
+  sales   Sale[]
+
+  @@index([companyId])
+}
+
+model Product {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  code       String
+  name       String
+  categoryId String?  @db.Uuid
+  brand      String   @default("")
+  unit       String   @default("un")
+  // Custo e preço de venda (preço JÁ COM imposto incluído, como no front-end).
+  cost       Decimal  @db.Decimal(14, 2)
+  price      Decimal  @db.Decimal(14, 2)
+  minStock   Decimal  @default(0) @db.Decimal(14, 3)
+  supplierId String?  @db.Uuid
+  taxRateId  String   @db.Uuid
+  active     Boolean  @default(true)
+  // Imagem do produto (guardada no Cloudinary; só guardamos o URL e o id público para a poder apagar/substituir).
+  imageUrl      String?
+  imagePublicId String?
+  // Controlo de concorrência otimista (sincronização offline).
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  company   Company          @relation(fields: [companyId], references: [id])
+  category  Category?        @relation(fields: [categoryId], references: [id])
+  supplier  Supplier?        @relation(fields: [supplierId], references: [id])
+  taxRate   TaxRate          @relation(fields: [taxRateId], references: [id])
+  barcodes  ProductBarcode[]
+  levels    StockLevel[]
+  saleLines SaleLine[]
+  movements StockMovement[]
+  purchaseLines PurchaseLine[]
+
+  @@unique([companyId, code])
+  @@index([companyId, active])
+  @@index([companyId, updatedAt])
+}
+
+model ProductBarcode {
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
+  productId String  @db.Uuid
+  barcode   String
+  isPrimary Boolean @default(false)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, barcode])
+  @@index([productId])
+}
+
+// ---------------------------------------------------------------- Stock
+
+// Saldo por loja e produto. O stock só muda via StockMovement (nunca por edição direta).
+model StockLevel {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  storeId     String   @db.Uuid
+  productId   String   @db.Uuid
+  qtyStore    Decimal  @default(0) @db.Decimal(14, 3)
+  qtyReserve  Decimal  @default(0) @db.Decimal(14, 3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([storeId, productId])
+  @@index([companyId, storeId])
+}
+
+model StockMovement {
+  id         String       @id @default(uuid()) @db.Uuid
+  companyId  String       @db.Uuid
+  storeId    String       @db.Uuid
+  productId  String       @db.Uuid
+  type       TipoMovStock
+  location   LocalStock
+  // Variação assinada no local indicado (transferência: quantidade movida; "location" = destino).
+  quantity   Decimal      @db.Decimal(14, 3)
+  reason     String       @default("")
+  userId     String       @db.Uuid
+  saleId     String?      @db.Uuid
+  purchaseId String?      @db.Uuid
+  occurredAt DateTime     @default(now()) @db.Timestamptz(6)
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([companyId, storeId, productId])
+  @@index([companyId, occurredAt])
+}
+
+// ---------------------------------------------------------------- Vendas e pagamentos
+
+model DocumentSequence {
+  id      String        @id @default(uuid()) @db.Uuid
+  storeId String        @db.Uuid
+  type    TipoDocumento
+  year    Int
+  last    Int           @default(0)
+
+  @@unique([storeId, type, year])
+}
+
+model Sale {
+  id             String          @id @default(uuid()) @db.Uuid
+  companyId      String          @db.Uuid
+  storeId        String          @db.Uuid
+  number         String
+  type           TipoDocumento
+  status         EstadoDocumento
+  issuedAt       DateTime        @default(now()) @db.Timestamptz(6)
+  customerId     String?         @db.Uuid
+  userId         String          @db.Uuid
+  cashSessionId  String?         @db.Uuid
+  subtotal       Decimal         @db.Decimal(14, 2)
+  discount       Decimal         @default(0) @db.Decimal(14, 2)
+  total          Decimal         @db.Decimal(14, 2)
+  tax            Decimal         @db.Decimal(14, 2)
+  received       Decimal         @default(0) @db.Decimal(14, 2)
+  change         Decimal         @default(0) @db.Decimal(14, 2)
+  // Fatura original (recibo / nota de crédito).
+  referenceSaleId String?        @db.Uuid
+  reason         String?
+  discountAuthorized Boolean     @default(false)
+  // Chave de idempotência enviada pelo cliente: repetir o pedido devolve a mesma venda.
+  idempotencyKey String?
+  deviceId       String?
+  // Hora registada no dispositivo (informativa; a data oficial é issuedAt, do servidor).
+  deviceCreatedAt DateTime?      @db.Timestamptz(6)
+  // Referência local do dispositivo (para reconciliar) e hash do pedido (deteta reutilização da chave com outro conteúdo).
+  clientRef      String?
+  requestHash    String?
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  customer  Customer?  @relation(fields: [customerId], references: [id])
+  lines     SaleLine[]
+  payments  Payment[]
+
+  @@unique([companyId, idempotencyKey])
+  @@unique([storeId, number])
+  @@index([companyId, storeId, issuedAt])
+  @@index([referenceSaleId])
+  @@index([customerId])
+}
+
+model SaleLine {
+  id        String  @id @default(uuid()) @db.Uuid
+  saleId    String  @db.Uuid
+  productId String  @db.Uuid
+  // Instantâneo no momento da venda (o produto pode mudar depois).
+  name      String
+  code      String
+  qty       Decimal @db.Decimal(14, 3)
+  unitPrice Decimal @db.Decimal(14, 2)
+  unitCost  Decimal @db.Decimal(14, 2)
+  taxPct    Decimal @db.Decimal(5, 2)
+  discount  Decimal @default(0) @db.Decimal(14, 2)
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model Payment {
+  id         String          @id @default(uuid()) @db.Uuid
+  companyId  String          @db.Uuid
+  saleId     String          @db.Uuid
+  method     MetodoPagamento
+  amount     Decimal         @db.Decimal(14, 2)
+  status     EstadoPagamento @default(CONFIRMADO)
+  // Campos do gateway (Multicaixa Express)
+  chargeId   String?         @unique
+  entity     String?
+  reference  String?
+  gatewayOrigin String?      // origem da cobrança: "real"
+  expiresAt  DateTime?       @db.Timestamptz(6)
+  confirmedAt DateTime?      @db.Timestamptz(6)
+  createdAt  DateTime        @default(now()) @db.Timestamptz(6)
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([saleId])
+  @@index([companyId, status])
+}
+
+
+// Cobrança Multicaixa Express criada ANTES da venda. Só pode ser usada numa venda depois de CONFIRMADA
+// (por webhook válido do fornecedor, com assinatura HMAC).
+model PaymentCharge {
+  id             String          @id @default(uuid()) @db.Uuid
+  companyId      String          @db.Uuid
+  storeId        String          @db.Uuid
+  userId         String          @db.Uuid
+  method         MetodoPagamento
+  amount         Decimal         @db.Decimal(14, 2)
+  status         EstadoPagamento @default(PENDENTE)
+  entity         String?
+  reference      String?
+  qrPayload      String?
+  gatewayOrigin  String          // "real"
+  providerChargeId String?
+  expiresAt      DateTime        @db.Timestamptz(6)
+  confirmedAt    DateTime?       @db.Timestamptz(6)
+  // Preenchido quando a cobrança é consumida por uma venda (uma cobrança só paga UMA venda).
+  consumedSaleId String?         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@unique([providerChargeId])
+  @@index([companyId, status])
+  @@index([reference])
+}
+
+// ---------------------------------------------------------------- Caixa
+
+model CashSession {
+  id          String            @id @default(uuid()) @db.Uuid
+  companyId   String            @db.Uuid
+  storeId     String            @db.Uuid
+  userId      String            @db.Uuid
+  status      EstadoSessaoCaixa @default(ABERTA)
+  // = storeId enquanto aberta, NULL quando fechada. O @unique garante UMA sessão aberta por loja.
+  openKey     String?           @unique
+  openedAt    DateTime          @default(now()) @db.Timestamptz(6)
+  openingFloat Decimal          @db.Decimal(14, 2)
+  closedAt    DateTime?         @db.Timestamptz(6)
+  counted     Decimal?          @db.Decimal(14, 2)
+  expected    Decimal?          @db.Decimal(14, 2)
+  difference  Decimal?          @db.Decimal(14, 2)
+  closeNote   String?
+
+  movements CashMovement[]
+
+  @@index([companyId, storeId, openedAt])
+}
+
+model CashMovement {
+  id          String          @id @default(uuid()) @db.Uuid
+  companyId   String          @db.Uuid
+  storeId     String          @db.Uuid
+  sessionId   String          @db.Uuid
+  type        TipoMovCaixa
+  method      MetodoPagamento
+  // Assinado: entradas positivas, saídas negativas. Só DINHEIRO conta para o numerário da gaveta.
+  amount      Decimal         @db.Decimal(14, 2)
+  description String          @default("")
+  userId      String          @db.Uuid
+  saleId      String?         @db.Uuid
+  expenseId   String?         @db.Uuid
+  occurredAt  DateTime        @default(now()) @db.Timestamptz(6)
+
+  session CashSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId])
+  @@index([companyId, occurredAt])
+}
+
+// ---------------------------------------------------------------- Compras e despesas
+
+model Purchase {
+  id           String       @id @default(uuid()) @db.Uuid
+  companyId    String       @db.Uuid
+  storeId      String       @db.Uuid
+  number       String
+  supplierId   String       @db.Uuid
+  reference    String       @default("")
+  date         DateTime     @db.Date
+  discount     Decimal      @default(0) @db.Decimal(14, 2)
+  taxRateId    String       @db.Uuid
+  status       EstadoCompra
+  stockUpdated Boolean      @default(false)
+  subtotal     Decimal      @db.Decimal(14, 2)
+  tax          Decimal      @db.Decimal(14, 2)
+  total        Decimal      @db.Decimal(14, 2)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(6)
+
+  supplier Supplier       @relation(fields: [supplierId], references: [id])
+  lines    PurchaseLine[]
+
+  @@unique([storeId, number])
+  @@index([companyId, storeId, date])
+}
+
+model PurchaseLine {
+  id         String  @id @default(uuid()) @db.Uuid
+  purchaseId String  @db.Uuid
+  productId  String  @db.Uuid
+  qty        Decimal @db.Decimal(14, 3)
+  unitCost   Decimal @db.Decimal(14, 2)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@index([purchaseId])
+}
+
+model PurchaseCounter {
+  storeId String @id @db.Uuid
+  last    Int    @default(0)
+}
+
+model Expense {
+  id          String          @id @default(uuid()) @db.Uuid
+  companyId   String          @db.Uuid
+  storeId     String          @db.Uuid
+  description String
+  category    String
+  amount      Decimal         @db.Decimal(14, 2)
+  date        DateTime        @db.Date
+  method      MetodoPagamento
+  notes       String          @default("")
+  paidFromCash Boolean        @default(false)
+  userId      String          @db.Uuid
+  deviceId    String?
+  // Operação de sincronização que originou a despesa (idempotência offline).
+  syncOpId    String?
+  createdAt   DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([companyId, syncOpId])
+  @@index([companyId, storeId, date])
+}
+
+// ---------------------------------------------------------------- Auditoria e sincronização
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @db.Uuid
+  userId        String?  @db.Uuid
+  action        String
+  entity        String
+  entityId      String?
+  // Valores antes/depois, já sem dados sensíveis (hashes, tokens, PINs).
+  before        Json?
+  after         Json?
+  ip            String?
+  correlationId String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([companyId, createdAt])
+  @@index([companyId, entity, entityId])
+}
+
+model SyncOperation {
+  id         String     @id @default(uuid()) @db.Uuid
+  companyId  String     @db.Uuid
+  storeId    String     @db.Uuid
+  userId     String     @db.Uuid
+  deviceId   String
+  opId       String
+  type       String     // "<entidade>.<operacao>", ex.: venda.criar
+  entityId   String?
+  status     EstadoSync
+  // Pedido original (necessário para resolver conflitos) e resultado devolvido ao dispositivo.
+  payload    Json?
+  result     Json?
+  entity     String     @default("")
+  attempts   Int        @default(1)
+  resolvedAt DateTime?  @db.Timestamptz(6)
+  clientTime DateTime?  @db.Timestamptz(6)
+  serverTime DateTime   @default(now()) @db.Timestamptz(6)
+
+  // Mesma operação (opId) do mesmo dispositivo nunca é aplicada duas vezes.
+  @@unique([companyId, deviceId, opId])
+  @@index([companyId, serverTime])
+}
+
+// ---------------------------------------------------------------- Notificações
+
+model Notification {
+  id        String                @id @default(uuid()) @db.Uuid
+  companyId String                @db.Uuid
+  storeId   String?               @db.Uuid
+  type      String                // ex.: stock.low, cash.difference, sale.voided, payment.failed
+  title     String
+  body      String
+  priority  PrioridadeNotificacao @default(NORMAL)
+  data      Json                  @default("{}")
+  dedupeKey String?
+  createdAt DateTime              @default(now()) @db.Timestamptz(6)
+
+  recipients NotificationRecipient[]
+  deliveries NotificationDelivery[]
+
+  @@unique([companyId, dedupeKey])
+  @@index([companyId, createdAt])
+}
+
+model NotificationRecipient {
+  id             String    @id @default(uuid()) @db.Uuid
+  notificationId String    @db.Uuid
+  userId         String    @db.Uuid
+  readAt         DateTime? @db.Timestamptz(6)
+  archivedAt     DateTime? @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  notification Notification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deliveries   NotificationDelivery[]
+
+  @@unique([notificationId, userId])
+  @@index([userId, readAt])
+}
+
+model NotificationPreference {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  // "*" = todos os tipos
+  type      String           @default("*")
+  channel   CanalNotificacao
+  enabled   Boolean          @default(true)
+  // Ex.: stock.low só HIGH+ por SMS
+  minPriority PrioridadeNotificacao @default(LOW)
+
+  updatedAt DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@unique([userId, type, channel])
+}
+
+model NotificationTemplate {
+  id        String           @id @default(uuid()) @db.Uuid
+  // companyId "global" = modelo por omissão do sistema.
+  companyId String           @default("global")
+  type      String
+  channel   CanalNotificacao
+  locale    String           @default("pt-AO")
+  subject   String           @default("")
+  body      String
+
+  @@unique([companyId, type, channel, locale])
+}
+
+model NotificationDelivery {
+  id             String           @id @default(uuid()) @db.Uuid
+  companyId      String           @db.Uuid
+  notificationId String           @db.Uuid
+  recipientId    String           @db.Uuid
+  channel        CanalNotificacao
+  status         EstadoEntrega    @default(PENDING)
+  attempts       Int              @default(0)
+  nextAttemptAt  DateTime         @default(now()) @db.Timestamptz(6)
+  lockedAt       DateTime?        @db.Timestamptz(6)
+  lastError      String?
+  providerMessageId String?
+  // Destino já mascarado (ex.: +244 9** *** 123) — nunca o valor completo.
+  destinationMasked String?
+  sentAt         DateTime?        @db.Timestamptz(6)
+  deliveredAt    DateTime?        @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
+
+  notification Notification          @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  recipient    NotificationRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientId, channel])
+  @@index([status, nextAttemptAt])
+  @@index([companyId, status])
+}
+
+// Outbox transacional: o evento de domínio é gravado na MESMA transação do facto
+// que o originou; um worker processa-o depois (sem perder eventos se o processo cair).
+model NotificationOutbox {
+  id            String       @id @default(uuid()) @db.Uuid
+  companyId     String       @db.Uuid
+  kind          String       // ex.: stock.low
+  payload       Json
+  dedupeKey     String?
+  status        EstadoOutbox @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now()) @db.Timestamptz(6)
+  lockedAt      DateTime?    @db.Timestamptz(6)
+  lastError     String?
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  processedAt   DateTime?    @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt])
+}
+
+model NotificationAuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @db.Uuid
+  notificationId String?  @db.Uuid
+  deliveryId     String?  @db.Uuid
+  action         String   // created | delivery.sent | delivery.failed | delivery.retry | read ...
+  actorUserId    String?  @db.Uuid
+  detail         String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([companyId, createdAt])
+}
+
+// ---------------------------------------------------------------- Recursos Humanos e salários
+// Os valores legais (tabela do IRT, INSS, percentagens) vivem em HrSettings.params (JSON por empresa) e não no código.
+
+enum EstadoFerias {
+  PEDIDA
+  APROVADA
+  REJEITADA
+  CANCELADA
+}
+
+enum EstadoFolha {
+  RASCUNHO
+  FECHADO
+  PAGO
+}
+
+enum TipoAjusteRh {
+  PROVENTO
+  DESCONTO
+}
+
+model HrSettings {
+  companyId   String   @id @db.Uuid
+  params      Json
+  // O gestor marca que um contabilista validou os valores. Enquanto for falso, a API devolve o aviso "a validar".
+  validado    Boolean  @default(false)
+  validadoPor String?
+  validadoEm  DateTime? @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model Employee {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @db.Uuid
+  storeId           String?   @db.Uuid
+  // Ligação opcional ao utilizador do sistema (para o próprio ver os seus recibos no futuro).
+  userId            String?   @db.Uuid
+  code              String
+  name              String
+  biNumber          String    @default("")
+  nif               String    @default("")
+  inssNumber        String    @default("")
+  birthDate         DateTime? @db.Date
+  gender            String    @default("")
+  phone             String    @default("")
+  email             String    @default("")
+  address           String    @default("")
+  position          String    @default("")
+  department        String    @default("")
+  contractType      String    @default("INDETERMINADO")
+  admissionDate     DateTime  @db.Date
+  contractEndDate   DateTime? @db.Date
+  terminationDate   DateTime? @db.Date
+  terminationReason String    @default("")
+  active            Boolean   @default(true)
+  baseSalary        Decimal   @db.Decimal(14, 2)
+  foodAllowance     Decimal   @default(0) @db.Decimal(14, 2)
+  transportAllowance Decimal  @default(0) @db.Decimal(14, 2)
+  otherAllowances   Decimal   @default(0) @db.Decimal(14, 2)
+  bank              String    @default("")
+  iban              String    @default("")
+  // Dias de férias adicionais por antiguidade/contrato (definidos pelo gestor).
+  extraLeaveDays    Int       @default(0)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  leaves    HrLeave[]
+  absences  HrAbsence[]
+  daysOff   HrDayOff[]
+  overtimes HrOvertime[]
+  adjustments HrAdjustment[]
+  payslips  Payslip[]
+
+  @@unique([companyId, code])
+  @@index([companyId, active])
+}
+
+model HrLeave {
+  id            String       @id @default(uuid()) @db.Uuid
+  companyId     String       @db.Uuid
+  employeeId    String       @db.Uuid
+  year          Int
+  startDate     DateTime     @db.Date
+  endDate       DateTime     @db.Date
+  workingDays   Int
+  status        EstadoFerias @default(PEDIDA)
+  // Se o subsídio de férias é pago com esta marcação (só na primeira marcação aprovada do ano).
+  paysSubsidy   Boolean      @default(false)
+  notes         String       @default("")
+  requestedBy   String       @db.Uuid
+  decidedBy     String?      @db.Uuid
+  decidedAt     DateTime?    @db.Timestamptz(6)
+  decisionNote  String       @default("")
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, year])
+  @@index([companyId, status])
+}
+
+model HrAbsence {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  employeeId String   @db.Uuid
+  startDate  DateTime @db.Date
+  endDate    DateTime @db.Date
+  // Dias úteis da falta (calculados ao registar).
+  days       Int
+  reasonCode String
+  justified  Boolean
+  // Se o dia é pago (não desconta no salário). Por omissão vem do catálogo; o gestor pode alterar.
+  paid       Boolean  @default(false)
+  notes      String   @default("")
+  documentRef String  @default("")
+  createdBy  String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, startDate])
+}
+
+model HrDayOff {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  employeeId String   @db.Uuid
+  date       DateTime @db.Date
+  kind       String   @default("FOLGA")
+  notes      String   @default("")
+  createdBy  String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([companyId, date])
+}
+
+model HrOvertime {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @db.Uuid
+  employeeId String   @db.Uuid
+  date       DateTime @db.Date
+  hours      Decimal  @db.Decimal(5, 2)
+  // NORMAL = dia útil; DESCANSO_FERIADO = dia de descanso ou feriado.
+  kind       String   @default("NORMAL")
+  notes      String   @default("")
+  createdBy  String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, employeeId, date])
+}
+
+// Prémios, comissões, adiantamentos, descontos pontuais, associados a um mês de processamento.
+model HrAdjustment {
+  id          String       @id @default(uuid()) @db.Uuid
+  companyId   String       @db.Uuid
+  employeeId  String       @db.Uuid
+  year        Int
+  month       Int
+  type        TipoAjusteRh
+  description String
+  amount      Decimal      @db.Decimal(14, 2)
+  // Só nos proventos: entra na base do INSS e do IRT.
+  taxable     Boolean      @default(true)
+  createdBy   String       @db.Uuid
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, year, month])
+  @@index([employeeId, year, month])
+}
+
+model PayrollRun {
+  id           String      @id @default(uuid()) @db.Uuid
+  companyId    String      @db.Uuid
+  year         Int
+  month        Int
+  status       EstadoFolha @default(RASCUNHO)
+  employees    Int         @default(0)
+  totalGross   Decimal     @default(0) @db.Decimal(16, 2)
+  totalInssWorker Decimal  @default(0) @db.Decimal(16, 2)
+  totalInssEmployer Decimal @default(0) @db.Decimal(16, 2)
+  totalIrt     Decimal     @default(0) @db.Decimal(16, 2)
+  totalNet     Decimal     @default(0) @db.Decimal(16, 2)
+  totalEmployerCost Decimal @default(0) @db.Decimal(16, 2)
+  // Cópia dos parâmetros usados: o histórico não muda se a lei/os parâmetros mudarem depois.
+  paramsSnapshot Json
+  validadoNoCalculo Boolean  @default(false)
+  createdBy    String      @db.Uuid
+  closedAt     DateTime?   @db.Timestamptz(6)
+  paidAt       DateTime?   @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(6)
+
+  payslips Payslip[]
+
+  @@unique([companyId, year, month])
+}
+
+model Payslip {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  runId       String   @db.Uuid
+  employeeId  String   @db.Uuid
+  // Atribuído ao fechar a folha (rascunhos não consomem números). Ex.: "RV 2026/000001".
+  number      String?
+  year        Int
+  month       Int
+  gross       Decimal  @db.Decimal(14, 2)
+  inssWorker  Decimal  @db.Decimal(14, 2)
+  inssEmployer Decimal @db.Decimal(14, 2)
+  irt         Decimal  @db.Decimal(14, 2)
+  deductions  Decimal  @db.Decimal(14, 2)
+  net         Decimal  @db.Decimal(14, 2)
+  employerCost Decimal @db.Decimal(14, 2)
+  // Dados do trabalhador + linhas do recibo no momento do cálculo.
+  snapshot    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  run      PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employee Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([runId, employeeId])
+  @@unique([companyId, number])
+  @@index([companyId, employeeId, year])
+}
+
+model HrCounter {
+  companyId String @db.Uuid
+  year      Int
+  last      Int    @default(0)
+
+  @@id([companyId, year])
+}

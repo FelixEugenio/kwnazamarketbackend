@@ -1,0 +1,2224 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-10-28T00:00:00.000Z",
+  "__export_source": "kwanzamarket-backend",
+  "resources": [
+    {
+      "_id": "wrk_kwanza",
+      "_type": "workspace",
+      "name": "KwanzaMarket API",
+      "description": "Todas as rotas do backend KwanzaMarket POS. Ver instruções no README do Insomnia.",
+      "scope": "collection",
+      "parentId": null
+    },
+    {
+      "_id": "env_kwanza_base",
+      "_type": "environment",
+      "parentId": "wrk_kwanza",
+      "name": "Base Environment",
+      "data": {
+        "rootUrl": "http://localhost:4000",
+        "baseUrl": "http://localhost:4000/api/v1",
+        "email": "SEU_ADMIN_EMAIL",
+        "password": "SUA_PALAVRA_PASSE",
+        "de": "2026-01-01T00:00:00+00:00",
+        "ate": "2027-01-01T00:00:00+00:00"
+      }
+    },
+    {
+      "_id": "fld_1",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "00 Saúde",
+      "metaSortKey": -999
+    },
+    {
+      "_id": "req_health",
+      "_type": "request",
+      "parentId": "fld_1",
+      "name": "Liveness (/health)",
+      "method": "GET",
+      "url": "{{ _.rootUrl }}/health",
+      "metaSortKey": 1,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {}
+    },
+    {
+      "_id": "req_ready",
+      "_type": "request",
+      "parentId": "fld_1",
+      "name": "Readiness (/ready)",
+      "method": "GET",
+      "url": "{{ _.rootUrl }}/ready",
+      "metaSortKey": 2,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {}
+    },
+    {
+      "_id": "fld_2",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "01 Autenticação",
+      "metaSortKey": -998
+    },
+    {
+      "_id": "req_login",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Login",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/auth/login",
+      "metaSortKey": 3,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"{{ _.email }}\",\n  \"password\": \"{{ _.password }}\"\n}"
+      },
+      "authentication": {}
+    },
+    {
+      "_id": "req_refresh",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Renovar sessão (refresh)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/auth/refresh",
+      "metaSortKey": 4,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"refreshToken\": \"{% response 'body', 'req_login', 'b64::JC5zZXNzYW8ucmVmcmVzaFRva2Vu::46b', 'no-history', 840 %}\"\n}"
+      },
+      "authentication": {}
+    },
+    {
+      "_id": "req_me",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Quem sou eu",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/auth/me",
+      "metaSortKey": 5,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_changepw",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Alterar palavra-passe (termina todas as sessões!)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/auth/change-password",
+      "metaSortKey": 6,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"passwordAtual\": \"{{ _.password }}\",\n  \"passwordNova\": \"Nova-Palavra-2026x\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_logout",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Logout (sessão atual)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/auth/logout",
+      "metaSortKey": 7,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_logoutall",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Logout em todos os dispositivos",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/auth/logout-all",
+      "metaSortKey": 8,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_3",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "02 Utilizadores",
+      "metaSortKey": -997
+    },
+    {
+      "_id": "req_users_list",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Listar utilizadores",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/users",
+      "metaSortKey": 9,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_users_create",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Criar utilizador",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/users",
+      "metaSortKey": 10,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Operador Teste\",\n  \"email\": \"operador.teste+{% now 'millis', '' %}@girassol-demo.example\",\n  \"telefone\": \"+244923456789\",\n  \"papel\": \"operador\",\n  \"password\": \"Teste-Senha-2026\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_users_patch",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Atualizar utilizador",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/users/{% response 'body', 'req_users_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 11,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Operador Teste (editado)\",\n  \"ativo\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_users_reset",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Redefinir palavra-passe de utilizador",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/users/{% response 'body', 'req_users_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/reset-password",
+      "metaSortKey": 12,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"password\": \"Outra-Senha-2026\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_roles_get",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Ver permissões por papel",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/users/roles/permissions",
+      "metaSortKey": 13,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_roles_put",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Definir permissões do papel 'operador'",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/users/roles/operador/permissions",
+      "metaSortKey": 14,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"permissoes\": [\n    \"caixa.gerir\"\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_4",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "03 Loja",
+      "metaSortKey": -996
+    },
+    {
+      "_id": "req_store_get",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Ver configurações da loja",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/store",
+      "metaSortKey": 15,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_store_put",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Atualizar configurações da loja",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/store",
+      "metaSortKey": 16,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"stockNegativo\": false,\n  \"pinGerente\": \"1234\",\n  \"definicoes\": {\n    \"formatoImpressao\": \"A4\"\n  }\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_5",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "04 Catálogo",
+      "metaSortKey": -995
+    },
+    {
+      "_id": "req_taxrates_list",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Listar taxas de imposto",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/tax-rates",
+      "metaSortKey": 17,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_categories_list",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Listar categorias",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/categories",
+      "metaSortKey": 18,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_categories_create",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Criar categoria",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/categories",
+      "metaSortKey": 19,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Categoria Teste {% now 'millis', '' %}\",\n  \"cor\": \"#2f6b4f\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_categories_put",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Atualizar categoria",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/categories/{% response 'body', 'req_categories_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 20,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Categoria Teste (editada) {% now 'millis', '' %}\",\n  \"cor\": \"#1d4ed8\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_categories_del",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Remover categoria",
+      "method": "DELETE",
+      "url": "{{ _.baseUrl }}/categories/{% response 'body', 'req_categories_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 21,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_list",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Listar produtos",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/products",
+      "metaSortKey": 22,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "limite",
+          "value": "10"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_barcode",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Produto por código de barras",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/products/by-barcode/5601000000011",
+      "metaSortKey": 23,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_get",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Obter produto",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/products/{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 24,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_create",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Criar produto",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/products",
+      "metaSortKey": 25,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"codigo\": \"TESTE-{% now 'millis', '' %}\",\n  \"nome\": \"Produto de teste\",\n  \"categoriaId\": \"{% response 'body', 'req_categories_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"unidade\": \"un\",\n  \"custo\": \"100.00\",\n  \"preco\": \"250.00\",\n  \"stockMinimo\": \"5\",\n  \"taxaId\": \"{% response 'body', 'req_taxrates_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"codigosBarras\": [],\n  \"stockInicial\": \"50\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_patch",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Atualizar produto (versão obrigatória)",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/products/{% response 'body', 'req_products_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 26,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"versao\": 1,\n  \"nome\": \"Produto de teste (editado)\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_create_img",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Criar produto COM imagem (multipart)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/products",
+      "metaSortKey": 27,
+      "headers": [],
+      "parameters": [],
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          {
+            "name": "codigo",
+            "value": "IMG-{% now 'millis', '' %}"
+          },
+          {
+            "name": "nome",
+            "value": "Produto com imagem"
+          },
+          {
+            "name": "categoriaId",
+            "value": "{% response 'body', 'req_categories_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}"
+          },
+          {
+            "name": "unidade",
+            "value": "un"
+          },
+          {
+            "name": "custo",
+            "value": "100.00"
+          },
+          {
+            "name": "preco",
+            "value": "250.00"
+          },
+          {
+            "name": "stockMinimo",
+            "value": "5"
+          },
+          {
+            "name": "taxaId",
+            "value": "{% response 'body', 'req_taxrates_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}"
+          },
+          {
+            "name": "stockInicial",
+            "value": "10"
+          },
+          {
+            "name": "imagem",
+            "type": "file",
+            "fileName": ""
+          }
+        ]
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_image_put",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Definir/substituir imagem do produto",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/products/{% response 'body', 'req_products_create_img', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/image",
+      "metaSortKey": 28,
+      "headers": [],
+      "parameters": [],
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          {
+            "name": "imagem",
+            "type": "file",
+            "fileName": ""
+          }
+        ]
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_products_image_del",
+      "_type": "request",
+      "parentId": "fld_5",
+      "name": "Remover imagem do produto",
+      "method": "DELETE",
+      "url": "{{ _.baseUrl }}/products/{% response 'body', 'req_products_create_img', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/image",
+      "metaSortKey": 29,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_6",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "05 Clientes e fornecedores",
+      "metaSortKey": -994
+    },
+    {
+      "_id": "req_customers_list",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Listar clientes",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/customers",
+      "metaSortKey": 30,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_customers_create",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Criar cliente",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/customers",
+      "metaSortKey": 31,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Cliente Teste\",\n  \"nif\": \"5000123456\",\n  \"telefone\": \"+244923000111\",\n  \"email\": \"cliente@exemplo.ao\",\n  \"endereco\": \"Luanda\",\n  \"obs\": \"\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_customers_put",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Atualizar cliente",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/customers/{% response 'body', 'req_customers_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 32,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Cliente Teste (editado)\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_suppliers_list",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Listar fornecedores",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/suppliers",
+      "metaSortKey": 33,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_suppliers_create",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Criar fornecedor",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/suppliers",
+      "metaSortKey": 34,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Fornecedor Teste, Lda\",\n  \"nif\": \"5000999888\",\n  \"telefone\": \"+244923000222\",\n  \"email\": \"vendas@fornecedor.ao\",\n  \"endereco\": \"Viana\",\n  \"contacto\": \"Sr. Teste\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_suppliers_put",
+      "_type": "request",
+      "parentId": "fld_6",
+      "name": "Atualizar fornecedor",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/suppliers/{% response 'body', 'req_suppliers_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 35,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Fornecedor Teste (editado), Lda\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_7",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "06 Stock",
+      "metaSortKey": -993
+    },
+    {
+      "_id": "req_stock_list",
+      "_type": "request",
+      "parentId": "fld_7",
+      "name": "Listar movimentos",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/stock/movements",
+      "metaSortKey": 36,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "limite",
+          "value": "20"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_stock_move",
+      "_type": "request",
+      "parentId": "fld_7",
+      "name": "Movimento manual (entrada)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/stock/movements",
+      "metaSortKey": 37,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"tipo\": \"ENTRADA\",\n  \"local\": \"LOJA\",\n  \"quantidade\": \"10\",\n  \"motivo\": \"Teste de entrada\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_stock_transfer",
+      "_type": "request",
+      "parentId": "fld_7",
+      "name": "Transferir reserva → loja",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/stock/transfers",
+      "metaSortKey": 38,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"quantidade\": \"1\",\n  \"de\": \"reserva\",\n  \"motivo\": \"Teste\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_stock_count",
+      "_type": "request",
+      "parentId": "fld_7",
+      "name": "Inventário físico",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/stock/count",
+      "metaSortKey": 39,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"contagens\": [\n    {\n      \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n      \"contado\": \"100\"\n    }\n  ],\n  \"motivo\": \"Contagem de teste\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_8",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "07 Caixa",
+      "metaSortKey": -992
+    },
+    {
+      "_id": "req_cash_current",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Estado da caixa",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/cash/current",
+      "metaSortKey": 40,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_cash_open",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Abrir caixa",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/cash/open",
+      "metaSortKey": 41,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"fundoInicial\": \"5000.00\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_cash_manual",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Movimento manual de caixa",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/cash/movements",
+      "metaSortKey": 42,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"tipo\": \"entrada\",\n  \"valor\": \"1000.00\",\n  \"descricao\": \"Reforço de troco\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_cash_list",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Listar sessões",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/cash",
+      "metaSortKey": 43,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_cash_moves",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Movimentos de uma sessão",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/cash/{% response 'body', 'req_cash_open', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/movements",
+      "metaSortKey": 44,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_cash_close",
+      "_type": "request",
+      "parentId": "fld_8",
+      "name": "Fechar caixa",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/cash/close",
+      "metaSortKey": 45,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"contado\": \"6000.00\",\n  \"obs\": \"Fecho de teste\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_9",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "08 Vendas",
+      "metaSortKey": -991
+    },
+    {
+      "_id": "req_sales_create",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Criar venda (fatura-recibo, dinheiro)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sales",
+      "metaSortKey": 46,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"idempotencyKey\": \"{% uuid 'v4' %}\",\n  \"tipo\": \"FATURA_RECIBO\",\n  \"itens\": [\n    {\n      \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n      \"qtd\": \"2\"\n    }\n  ],\n  \"pagamentos\": [\n    {\n      \"metodo\": \"DINHEIRO\",\n      \"valor\": \"10000.00\"\n    }\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sales_credit",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Criar fatura a crédito (pendente)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sales",
+      "metaSortKey": 47,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"idempotencyKey\": \"{% uuid 'v4' %}\",\n  \"tipo\": \"FATURA\",\n  \"clienteId\": \"{% response 'body', 'req_customers_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"itens\": [\n    {\n      \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n      \"qtd\": \"1\"\n    }\n  ],\n  \"pagamentos\": []\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sales_list",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Listar vendas",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/sales",
+      "metaSortKey": 48,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "limite",
+          "value": "10"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sales_get",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Obter venda",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/sales/{% response 'body', 'req_sales_create', 'b64::JC52ZW5kYS5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 49,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sales_receipt",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Registar recibo de uma fatura pendente",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sales/{% response 'body', 'req_sales_credit', 'b64::JC52ZW5kYS5pZA==::46b', 'when-expired', 3600 %}/receipts",
+      "metaSortKey": 50,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"idempotencyKey\": \"{% uuid 'v4' %}\",\n  \"pagamentos\": [\n    {\n      \"metodo\": \"DINHEIRO\",\n      \"valor\": \"10000.00\"\n    }\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sales_void",
+      "_type": "request",
+      "parentId": "fld_9",
+      "name": "Anular venda (nota de crédito)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sales/{% response 'body', 'req_sales_create', 'b64::JC52ZW5kYS5pZA==::46b', 'when-expired', 3600 %}/void",
+      "metaSortKey": 51,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"motivo\": \"Teste de anulação\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_10",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "09 Pagamentos Multicaixa (desativado sem integração real)",
+      "metaSortKey": -990
+    },
+    {
+      "_id": "req_pay_create",
+      "_type": "request",
+      "parentId": "fld_10",
+      "name": "Criar cobrança (QR)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/payments/multicaixa/charges",
+      "metaSortKey": 52,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"metodo\": \"MULTICAIXA_QR\",\n  \"valor\": \"2500.00\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_pay_get",
+      "_type": "request",
+      "parentId": "fld_10",
+      "name": "Ver cobrança",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/payments/multicaixa/charges/{% response 'body', 'req_pay_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 53,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_11",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "10 Compras",
+      "metaSortKey": -989
+    },
+    {
+      "_id": "req_purchases_list",
+      "_type": "request",
+      "parentId": "fld_11",
+      "name": "Listar compras",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/purchases",
+      "metaSortKey": 54,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_purchases_create",
+      "_type": "request",
+      "parentId": "fld_11",
+      "name": "Criar compra",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/purchases",
+      "metaSortKey": 55,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"fornecedorId\": \"{% response 'body', 'req_suppliers_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"referencia\": \"FT-TESTE\",\n  \"data\": \"2026-10-28\",\n  \"linhas\": [\n    {\n      \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n      \"qtd\": \"20\",\n      \"custo\": \"100.00\"\n    }\n  ],\n  \"desconto\": \"0\",\n  \"taxaId\": \"{% response 'body', 'req_taxrates_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"estado\": \"PENDENTE\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_purchases_get",
+      "_type": "request",
+      "parentId": "fld_11",
+      "name": "Obter compra",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/purchases/{% response 'body', 'req_purchases_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 56,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_purchases_put",
+      "_type": "request",
+      "parentId": "fld_11",
+      "name": "Atualizar compra",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/purchases/{% response 'body', 'req_purchases_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 57,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"fornecedorId\": \"{% response 'body', 'req_suppliers_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"referencia\": \"FT-TESTE-2\",\n  \"data\": \"2026-10-28\",\n  \"linhas\": [\n    {\n      \"produtoId\": \"{% response 'body', 'req_products_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}\",\n      \"qtd\": \"25\",\n      \"custo\": \"100.00\"\n    }\n  ],\n  \"desconto\": \"0\",\n  \"taxaId\": \"{% response 'body', 'req_taxrates_list', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}\",\n  \"estado\": \"PENDENTE\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_purchases_receive",
+      "_type": "request",
+      "parentId": "fld_11",
+      "name": "Receber mercadoria (atualiza stock)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/purchases/{% response 'body', 'req_purchases_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/receive",
+      "metaSortKey": 58,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_12",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "11 Despesas",
+      "metaSortKey": -988
+    },
+    {
+      "_id": "req_exp_list",
+      "_type": "request",
+      "parentId": "fld_12",
+      "name": "Listar despesas",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/expenses",
+      "metaSortKey": 59,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_exp_create",
+      "_type": "request",
+      "parentId": "fld_12",
+      "name": "Registar despesa",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/expenses",
+      "metaSortKey": 60,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"descricao\": \"Material de limpeza\",\n  \"categoria\": \"Manutenção\",\n  \"valor\": \"1500.00\",\n  \"data\": \"2026-10-28\",\n  \"metodo\": \"DINHEIRO\",\n  \"obs\": \"\",\n  \"pagaPelaCaixa\": false\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_13",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "12 Relatórios",
+      "metaSortKey": -987
+    },
+    {
+      "_id": "req_rep_sum",
+      "_type": "request",
+      "parentId": "fld_13",
+      "name": "Resumo do período",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/reports/summary",
+      "metaSortKey": 61,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "de",
+          "value": "{{ _.de }}"
+        },
+        {
+          "name": "ate",
+          "value": "{{ _.ate }}"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_rep_top",
+      "_type": "request",
+      "parentId": "fld_13",
+      "name": "Produtos mais vendidos",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/reports/top-products",
+      "metaSortKey": 62,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "de",
+          "value": "{{ _.de }}"
+        },
+        {
+          "name": "ate",
+          "value": "{{ _.ate }}"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_rep_day",
+      "_type": "request",
+      "parentId": "fld_13",
+      "name": "Vendas por dia",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/reports/sales-by-day",
+      "metaSortKey": 63,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "de",
+          "value": "{{ _.de }}"
+        },
+        {
+          "name": "ate",
+          "value": "{{ _.ate }}"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_rep_low",
+      "_type": "request",
+      "parentId": "fld_13",
+      "name": "Stock baixo",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/reports/low-stock",
+      "metaSortKey": 64,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_14",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "13 Auditoria",
+      "metaSortKey": -986
+    },
+    {
+      "_id": "req_audit",
+      "_type": "request",
+      "parentId": "fld_14",
+      "name": "Registos de auditoria",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/audit-logs",
+      "metaSortKey": 65,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "limite",
+          "value": "20"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_15",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "14 Sincronização offline",
+      "metaSortKey": -985
+    },
+    {
+      "_id": "req_sync_push",
+      "_type": "request",
+      "parentId": "fld_15",
+      "name": "Push de operações (cliente criado offline)",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sync/push",
+      "metaSortKey": 66,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"deviceId\": \"dispositivo-teste-001\",\n  \"operacoes\": [\n    {\n      \"opId\": \"{% uuid 'v4' %}\",\n      \"entidade\": \"cliente\",\n      \"operacao\": \"criar\",\n      \"entidadeId\": \"{% uuid 'v4' %}\",\n      \"criadoNoDispositivoEm\": \"{% now 'iso-8601', '' %}\",\n      \"payload\": {\n        \"nome\": \"Cliente criado offline\",\n        \"telefone\": \"+244923111222\"\n      }\n    }\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sync_pull",
+      "_type": "request",
+      "parentId": "fld_15",
+      "name": "Pull de alterações (sem cursor = tudo)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/sync/pull",
+      "metaSortKey": 67,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "limite",
+          "value": "100"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sync_status",
+      "_type": "request",
+      "parentId": "fld_15",
+      "name": "Estado da sincronização",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/sync/status",
+      "metaSortKey": 68,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "deviceId",
+          "value": "dispositivo-teste-001"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sync_conflicts",
+      "_type": "request",
+      "parentId": "fld_15",
+      "name": "Listar conflitos",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/sync/conflicts",
+      "metaSortKey": 69,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_sync_resolve",
+      "_type": "request",
+      "parentId": "fld_15",
+      "name": "Resolver conflito",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/sync/conflicts/{% response 'body', 'req_sync_conflicts', 'b64::JFswXS5pZA==::46b', 'when-expired', 3600 %}/resolve",
+      "metaSortKey": 70,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"acao\": \"DESCARTAR\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_16",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "15 Notificações",
+      "metaSortKey": -984
+    },
+    {
+      "_id": "req_notif_list",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Listar notificações",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/notifications",
+      "metaSortKey": 71,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "estado",
+          "value": "todas"
+        },
+        {
+          "name": "limite",
+          "value": "20"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_notif_unread",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Contador de não lidas",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/notifications/unread-count",
+      "metaSortKey": 72,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_notif_read",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Marcar como lida",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/notifications/{% response 'body', 'req_notif_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}/read",
+      "metaSortKey": 73,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"lida\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_notif_archive",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Arquivar",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/notifications/{% response 'body', 'req_notif_list', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}/archive",
+      "metaSortKey": 74,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"arquivar\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_notif_readall",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Marcar todas como lidas",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/notifications/read-all",
+      "metaSortKey": 75,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_pref_get",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Ver preferências",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/notification-preferences",
+      "metaSortKey": 76,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_pref_put",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Definir preferências",
+      "method": "PUT",
+      "url": "{{ _.baseUrl }}/notification-preferences",
+      "metaSortKey": 77,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"preferencias\": [\n    {\n      \"tipo\": \"*\",\n      \"canal\": \"INTERNAL\",\n      \"ativo\": true,\n      \"prioridadeMinima\": \"LOW\"\n    },\n    {\n      \"tipo\": \"*\",\n      \"canal\": \"EMAIL\",\n      \"ativo\": false,\n      \"prioridadeMinima\": \"HIGH\"\n    }\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_admin_ann",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Admin: publicar comunicado",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/admin/notifications/announcements",
+      "metaSortKey": 78,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Comunicado de teste\",\n  \"mensagem\": \"Isto é um comunicado de teste.\",\n  \"prioridade\": \"NORMAL\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_admin_deliveries",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Admin: listar entregas (email/SMS)",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/admin/notification-deliveries",
+      "metaSortKey": 79,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_admin_metrics",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Admin: métricas das entregas",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/admin/notification-deliveries/metrics",
+      "metaSortKey": 80,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_admin_retry",
+      "_type": "request",
+      "parentId": "fld_16",
+      "name": "Admin: reprocessar entrega",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/admin/notification-deliveries/{% response 'body', 'req_admin_deliveries', 'b64::JC5pdGVuc1swXS5pZA==::46b', 'when-expired', 3600 %}/retry",
+      "metaSortKey": 81,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "fld_17",
+      "_type": "request_group",
+      "parentId": "wrk_kwanza",
+      "name": "16 Recursos Humanos",
+      "metaSortKey": -983
+    },
+    {
+      "_id": "req_hr_dash",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Painel de RH",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/dashboard",
+      "metaSortKey": 82,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_set",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Parâmetros legais",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/settings",
+      "metaSortKey": 83,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_hol",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Feriados do ano",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/holidays",
+      "metaSortKey": 84,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "ano",
+          "value": "2026"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_emp_create",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Criar funcionário",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/employees",
+      "metaSortKey": 85,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"codigo\": \"F001\",\n  \"nome\": \"Maria Teste\",\n  \"dataAdmissao\": \"2025-03-01\",\n  \"salarioBase\": \"250000.00\",\n  \"subsidioAlimentacao\": \"30000.00\",\n  \"subsidioTransporte\": \"20000.00\",\n  \"iban\": \"AO06000000000000000000000\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_emp_list",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Listar funcionários",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/employees",
+      "metaSortKey": 86,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_bal",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Saldo de férias",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/employees/{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/leave-balance",
+      "metaSortKey": 87,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "ano",
+          "value": "2026"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_leave",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Marcar férias",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/leaves",
+      "metaSortKey": 88,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"funcionarioId\": \"{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"inicio\": \"2026-11-02\",\n  \"fim\": \"2026-11-13\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_leave_ok",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Aprovar férias",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/leaves/{% response 'body', 'req_hr_leave', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/approve",
+      "metaSortKey": 89,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nota\": \"Aprovado\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_abs",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Registar falta",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/absences",
+      "metaSortKey": 90,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"funcionarioId\": \"{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"inicio\": \"2026-10-12\",\n  \"fim\": \"2026-10-12\",\n  \"motivo\": \"INJUSTIFICADA\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_off",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Registar folga",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/days-off",
+      "metaSortKey": 91,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"funcionarioId\": \"{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"data\": \"2026-10-16\",\n  \"tipo\": \"COMPENSACAO\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_ot",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Registar horas extra",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/overtime",
+      "metaSortKey": 92,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"funcionarioId\": \"{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"data\": \"2026-10-14\",\n  \"horas\": 2,\n  \"tipo\": \"NORMAL\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_adj",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Registar prémio",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/adjustments",
+      "metaSortKey": 93,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"funcionarioId\": \"{% response 'body', 'req_hr_emp_create', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}\",\n  \"ano\": 2026,\n  \"mes\": 10,\n  \"tipo\": \"PROVENTO\",\n  \"descricao\": \"Prémio de assiduidade\",\n  \"valor\": \"15000.00\",\n  \"tributavel\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Criar folha de Outubro/2026",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/payroll",
+      "metaSortKey": 94,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"ano\": 2026,\n  \"mes\": 10\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run_get",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Detalhe da folha",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/payroll/{% response 'body', 'req_hr_run', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}",
+      "metaSortKey": 95,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run_sum",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Resumo INSS/IRT",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/payroll/{% response 'body', 'req_hr_run', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/summary",
+      "metaSortKey": 96,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run_recalc",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Recalcular folha",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/payroll/{% response 'body', 'req_hr_run', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/recalculate",
+      "metaSortKey": 97,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run_close",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Fechar folha",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/payroll/{% response 'body', 'req_hr_run', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/close",
+      "metaSortKey": 98,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_run_pay",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Marcar como paga",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/hr/payroll/{% response 'body', 'req_hr_run', 'b64::JC5pZA==::46b', 'when-expired', 3600 %}/pay",
+      "metaSortKey": 99,
+      "headers": [],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    },
+    {
+      "_id": "req_hr_slips",
+      "_type": "request",
+      "parentId": "fld_17",
+      "name": "Listar recibos",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/hr/payslips",
+      "metaSortKey": 100,
+      "headers": [],
+      "parameters": [
+        {
+          "name": "ano",
+          "value": "2026"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{% response 'body', 'req_login', 'b64::JC5zZXNzYW8uYWNjZXNzVG9rZW4=::46b', 'when-expired', 840 %}"
+      }
+    }
+  ]
+}

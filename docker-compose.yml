@@ -1,0 +1,148 @@
+# Ambiente local completo: PostgreSQL + Redis + API + worker de notificações.
+# Arranque:  docker compose up --build
+# Sem credenciais de fornecedores externos, email/SMS/imagens/Multicaixa ficam DESATIVADOS (nada é simulado).
+# O administrador inicial é criado automaticamente: admin@kwanzamarket.ao / Kwanza@2026 (mude a palavra-passe no 1.º acesso).
+services:
+  db:
+    image: postgres:16-alpine
+    # pg_stat_statements: regista as consultas mais lentas (ver docs/GUIA_CARGA_K6.md, passo 8).
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=all"]
+    environment:
+      POSTGRES_USER: kwanza
+      POSTGRES_PASSWORD: kwanza
+      POSTGRES_DB: kwanzamarket
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kwanza -d kwanzamarket"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Redis: cache, rate limit partilhado e fila de emails (BullMQ).
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Aplica as migrações versionadas uma única vez antes de a API/worker arrancarem.
+  migrate:
+    build: .
+    # Se ainda não existir a pasta prisma/migrations (primeira vez), cria as tabelas com "db push".
+    # Em produção use SEMPRE migrações versionadas (ver docs/MIGRACOES.md).
+    # Depois aplica os índices de desempenho (trigram) que o schema.prisma não consegue exprimir.
+    command: ["sh", "-c", "(if [ -d prisma/migrations ]; then npx prisma migrate deploy; else npx prisma db push --skip-generate; fi) && npx prisma db execute --file prisma/sql/indices-desempenho.sql --schema prisma/schema.prisma"]
+    environment: &ambiente
+      NODE_ENV: development
+      DATABASE_URL: postgresql://kwanza:kwanza@db:5432/kwanzamarket?schema=public
+      JWT_ACCESS_SECRET: segredo-local-apenas-para-desenvolvimento-0123456789
+      CORS_ORIGINS: http://localhost:3000
+      MULTICAIXA_MODE: desativado
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-desativado}
+      EMAIL_HTTP_URL: ${EMAIL_HTTP_URL:-}
+      EMAIL_HTTP_TOKEN: ${EMAIL_HTTP_TOKEN:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-desativado}
+      SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+      SMS_HTTP_TOKEN: ${SMS_HTTP_TOKEN:-}
+      LOG_LEVEL: info
+      REDIS_URL: redis://redis:6379
+      # Imagens: "desativado" recusa o envio. Para Cloudinary: IMAGE_STORAGE=cloudinary + CLOUDINARY_*.
+      IMAGE_STORAGE: ${IMAGE_STORAGE:-desativado}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      APP_URL: http://localhost:3000
+      # Limites de pedidos por IP. Para testes de carga suba-os (ver docs/CARGA.md); em produção mantenha os valores por omissão.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+      RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-10}
+    depends_on:
+      db: { condition: service_healthy }
+    user: root
+
+  # Arranque inicial automático (corre em cada `up`, é idempotente): cria empresa, loja, taxas base e o administrador.
+  # Credenciais iniciais por omissão: admin@kwanzamarket.ao / Kwanza@2026 (mude-a no 1.º acesso).
+  # Para usar as suas, defina ADMIN_EMAIL, ADMIN_PASSWORD e EMPRESA_NOME num .env ao lado deste ficheiro.
+  # Usa a fase "build" do Dockerfile (tem o tsx, que a imagem final não tem).
+  seed:
+    build: { context: ., target: build }
+    command: ["npx", "tsx", "prisma/seed.ts"]
+    environment:
+      <<: *ambiente
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NOME: ${ADMIN_NOME:-}
+      EMPRESA_NOME: ${EMPRESA_NOME:-}
+      EMPRESA_RAZAO_SOCIAL: ${EMPRESA_RAZAO_SOCIAL:-}
+      EMPRESA_NIF: ${EMPRESA_NIF:-}
+      EMPRESA_ENDERECO: ${EMPRESA_ENDERECO:-}
+      EMPRESA_MUNICIPIO: ${EMPRESA_MUNICIPIO:-}
+      EMPRESA_PROVINCIA: ${EMPRESA_PROVINCIA:-}
+      EMPRESA_TELEFONE: ${EMPRESA_TELEFONE:-}
+      EMPRESA_EMAIL: ${EMPRESA_EMAIL:-}
+      LOJA_NOME: ${LOJA_NOME:-}
+      LOJA_CODIGO: ${LOJA_CODIGO:-}
+      DOCUMENT_PREFIX: ${DOCUMENT_PREFIX:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: "no"
+
+  api:
+    build: .
+    environment: *ambiente
+    ports: ["4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: .
+    command: ["node", "dist/workers/main.js"]
+    environment: *ambiente
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Dados de VOLUME para testes de carga (só desenvolvimento!). Uso: ver docs/CARGA.md
+  seed-volume:
+    build: { context: ., target: build }
+    command: ["npx", "tsx", "scripts/seed-volume.ts"]
+    environment:
+      <<: *ambiente
+      PRODUTOS: ${PRODUTOS:-50000}
+      VENDAS: ${VENDAS:-500000}
+      DIAS: ${DIAS:-365}
+    volumes: ["./scripts:/app/scripts:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    profiles: ["volume"]
+
+  # Teste de carga com k6 (a imagem oficial; não precisa de instalar nada). Uso: ver docs/CARGA.md
+  k6:
+    image: grafana/k6:latest
+    command: ["run", "/scripts/pos.js"]
+    environment:
+      BASE_URL: http://api:4000/api/v1
+      SENHA: ${SENHA:-}
+      CAIXAS: ${CAIXAS:-10}
+      DURACAO: ${DURACAO:-2m}
+    volumes: ["./scripts/carga:/scripts:ro"]
+    depends_on:
+      api: { condition: service_healthy }
+    profiles: ["carga"]
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,121 @@
+# Integração contínua: corre em cada pull request e em cada push para main.
+# Verifica tipos, testes unitários, testes de integração/e2e (com PostgreSQL real) e se a imagem Docker constrói.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancela execuções antigas do mesmo ramo quando chega um commit novo.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  qualidade:
+    name: Tipos e testes unitários
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Cache do npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      # `npm ci` exige package-lock.json (recomendado: faça commit dele). Sem ele, usa `npm install`.
+      - name: Instalar dependências
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx prisma generate
+      - run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://x:x@localhost:5432/x
+      - name: Verificar tipos
+        run: npm run typecheck
+      - name: Testes unitários
+        run: npm run test:unit
+
+  integracao:
+    name: Testes de integração e e2e (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kwanza
+          POSTGRES_PASSWORD: kwanza
+          POSTGRES_DB: kwanzamarket_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kwanza -d kwanzamarket_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://kwanza:kwanza@localhost:5432/kwanzamarket_test?schema=public
+      # Base DESCARTÁVEL: os testes apagam todas as tabelas. Nunca aponte isto para dados reais.
+      TEST_DATABASE_URL: postgresql://kwanza:kwanza@localhost:5432/kwanzamarket_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Cache do npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Instalar dependências
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx prisma generate
+      # Com migrações versionadas usa `migrate deploy`; sem elas (1.ª vez) usa `db push`.
+      - name: Criar o esquema na base de teste
+        run: |
+          if [ -d prisma/migrations ]; then npx prisma migrate deploy; else npx prisma db push --skip-generate; fi
+          npx prisma db execute --file prisma/sql/indices-desempenho.sql --schema prisma/schema.prisma
+      - name: Testes de integração
+        run: npm run test:integration
+      - name: Testes e2e
+        run: npm run test:e2e
+
+  docker:
+    name: A imagem Docker constrói
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validar o docker-compose.yml
+        run: docker compose config -q
+      - name: Construir a imagem (sem publicar)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Informativo: não bloqueia o merge, mas deixa o aviso no resumo da execução.
+  auditoria-dependencias:
+    name: Auditoria de dependências (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm audit --omit=dev --audit-level=high

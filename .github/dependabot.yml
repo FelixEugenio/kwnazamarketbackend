@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # Só atualizações de segurança e de correção (patch/minor) chegam sozinhas.
+  # Saltos de versão MAIOR (Prisma 5→7, Express 4→5, Node 22→25, Sentry 8→11...) partem a aplicação
+  # e têm de ser feitos de propósito, um de cada vez, com testes. Por isso são ignorados aqui.
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      atualizacoes-menores:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]

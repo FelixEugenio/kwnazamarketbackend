@@ -1,0 +1,88 @@
+# Blueprint do Render (https://render.com/docs/yaml-spec): cria API + PostgreSQL + Redis (Key Value) de uma vez.
+# Uso: Render Dashboard → New → Blueprint → escolha o repositório → o Render lê este ficheiro. Ver docs/RENDER.md.
+#
+# PLANOS: tudo está em "free" para TESTAR. Limites do plano Free (https://render.com/docs/free):
+#  - a API adormece após 15 min sem tráfego (acorda em ~1 min no pedido seguinte);
+#  - o PostgreSQL gratuito EXPIRA 30 dias após a criação (1 GB, sem backups): NÃO use para dados reais;
+#  - o Key Value gratuito perde os dados quando reinicia (aceitável: é só cache, rate limit e fila de emails reconstruível);
+#  - não há workers nem shell no Free. Por isso o worker corre DENTRO da API (WORKER_EMBEDDED=true).
+# Para produção real: mude os planos no painel (web e base de dados pagos) e considere um worker separado.
+
+databases:
+  - name: kwanzamarket-db
+    region: frankfurt
+    plan: free
+    databaseName: kwanzamarket
+    user: kwanza
+    # Só ligações internas do Render (a API). Para correr o seed a partir do seu PC, ver docs/RENDER.md.
+    # ipAllowList omitido = aberto à Internet (necessário para o seed local); depois pode restringir.
+
+services:
+  - type: keyvalue
+    name: kwanzamarket-redis
+    region: frankfurt
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    # Lista vazia = só acessível por serviços Render da mesma região (a API).
+    ipAllowList: []
+
+  - type: web
+    name: kwanzamarket-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /ready
+    # Só faz deploy quando os checks do GitHub (o CI) passam.
+    autoDeployTrigger: checksPass
+    # Antes de arrancar: aplica as migrações (ou cria o esquema na 1.ª vez, se ainda não houver migrações) e os índices.
+    # O script aplica as migrações (ou cria o esquema na 1.ª vez, se ainda não houver migrações), os índices e arranca a API.
+    dockerCommand: sh ./arrancar.sh
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kwanzamarket-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: kwanzamarket-redis
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # O Render coloca a API atrás de um proxy: sem isto o rate limit veria sempre o mesmo IP.
+      - key: TRUST_PROXY
+        value: "1"
+      # Pool pequeno: a base de dados gratuita tem poucas ligações.
+      - key: DB_POOL_SIZE
+        value: "10"
+      - key: WORKER_EMBEDDED
+        value: "true"
+      # Sem fornecedores configurados estas funções ficam DESATIVADAS (nada é simulado).
+      # Para ativar: EMAIL_PROVIDER/SMS_PROVIDER=http (+ *_HTTP_URL e *_HTTP_TOKEN) e IMAGE_STORAGE=cloudinary (+ CLOUDINARY_*), no painel do Render.
+      - key: MULTICAIXA_MODE
+        value: desativado
+      - key: EMAIL_PROVIDER
+        value: desativado
+      - key: SMS_PROVIDER
+        value: desativado
+      - key: IMAGE_STORAGE
+        value: desativado
+      # O Render pede estes valores no painel ao criar o Blueprint (sync: false = não ficam no Git).
+      # SENTRY_DSN não está aqui de propósito: é opcional; adicione-o depois em Environment, se usar o Sentry.
+      # Administrador inicial: se ainda não houver empresa, a API cria-a (e o administrador) no arranque. Defina os 3 valores no painel
+      # (não os ponha no Git). A palavra-passe: mínimo 10 caracteres, com letra e número.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EMPRESA_NOME
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: APP_URL
+        sync: false
